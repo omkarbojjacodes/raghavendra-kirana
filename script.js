@@ -1,5 +1,5 @@
 
-/* Raghavendra Kirana — Supabase-powered customer storefront */
+/* Raghavendra Online Store — Supabase-powered price-on-request storefront */
 
 const SHOP_WHATSAPP_NUMBER = "919182368811";
 const SUPABASE_URL = "https://qmpvfwdinfhfzpughsam.supabase.co";
@@ -25,12 +25,6 @@ function esc(value = "") {
     '"': "&quot;",
     "'": "&#39;"
   }[c]));
-}
-
-function money(value) {
-  return `₹${Number(value || 0).toLocaleString("en-IN", {
-    maximumFractionDigits: 2
-  })}`;
 }
 
 function categoryName(product) {
@@ -146,13 +140,15 @@ function renderProducts() {
         </p>
 
         <div class="product-bottom">
-          <span class="price-label">${money(p.price)}</span>
+          <span class="price-label">
+            ${esc(t("Price on request", "ధర కోసం సంప్రదించండి"))}
+          </span>
 
           <button
             class="add-button"
             type="button"
             data-add="${esc(p.id)}"
-            aria-label="${esc(t("Add to bag", "బ్యాగ్‌లో జోడించండి"))}"
+            aria-label="${esc(t("Add to enquiry bag", "విచారణ బ్యాగ్‌లో జోడించండి"))}"
             ${Number(p.stock_quantity) <= 0 ? "disabled" : ""}
           >+</button>
         </div>
@@ -163,8 +159,8 @@ function renderProducts() {
             `స్టాక్: ${p.stock_quantity}`
           ))}
           · ${esc(t(
-            "Delivery charges extra",
-            "డెలివరీ ఛార్జీలు అదనం"
+            "Delivery charges confirmed separately",
+            "డెలివరీ ఛార్జీలు విడిగా నిర్ధారించబడతాయి"
           ))}
         </p>
 
@@ -199,8 +195,9 @@ function productShareUrl(product) {
 }
 
 function productShareText(product) {
-  return `${product.name} — ${money(product.price)}
-Raghavendra Kirana & General Store
+  return `${product.name}
+Price and availability on request.
+Raghavendra Online Store
 ${productShareUrl(product)}`;
 }
 
@@ -210,9 +207,10 @@ async function shareActiveProduct() {
   if (!product) return;
 
   const url = productShareUrl(product);
-  const title = `${product.name} | Raghavendra Kirana`;
-  const text = `${product.name} — ${money(product.price)}
-Raghavendra Kirana & General Store`;
+  const title = `${product.name} | Raghavendra Online Store`;
+  const text = `${product.name}
+Price and availability on request.
+Raghavendra Online Store`;
 
   if (navigator.share) {
     try {
@@ -283,7 +281,9 @@ function renderDetails(p) {
   $("detailEyebrow").textContent = categoryName(p);
   $("detailName").textContent = p.name;
   $("detailDescription").textContent = p.description || "";
-  $("detailPrice").textContent = money(p.price);
+
+  $("detailPrice").textContent =
+    t("Price on request", "ధర కోసం సంప్రదించండి");
 
   $("detailStock").textContent =
     Number(p.stock_quantity) > 0
@@ -294,7 +294,7 @@ function renderDetails(p) {
       : t("Out of stock", "స్టాక్ లేదు");
 
   $("detailAddLabel").textContent =
-    `${t("Add to Bag", "బ్యాగ్‌లో జోడించండి")} · ${money(p.price)}`;
+    t("Add to Enquiry Bag", "విచారణ బ్యాగ్‌లో జోడించండి");
 
   $("detailAddToBag").disabled =
     Number(p.stock_quantity) <= 0;
@@ -307,7 +307,7 @@ function renderDetails(p) {
 
     <div>
       <span>${esc(t("Price", "ధర"))}</span>
-      <strong>${money(p.price)}</strong>
+      <strong>${esc(t("Price on request", "ధర కోసం సంప్రదించండి"))}</strong>
     </div>
 
     <div>
@@ -417,8 +417,8 @@ function addToCart(id) {
   renderCart();
 
   toast(t(
-    "Added to your bag",
-    "మీ బ్యాగ్‌లో చేర్చబడింది"
+    "Added to your enquiry bag",
+    "మీ విచారణ బ్యాగ్‌లో చేర్చబడింది"
   ));
 }
 
@@ -457,13 +457,7 @@ function renderCart() {
 
   const count = entries.reduce((s, [, q]) => s + q, 0);
 
-  const subtotal = entries.reduce((s, [id, q]) => {
-    const p = products.find(x => x.id === id);
-    return s + (p ? Number(p.price) * q : 0);
-  }, 0);
-
   $("cartCount").textContent = count;
-  $("cartTotal").textContent = money(subtotal);
   $("checkoutButton").disabled = !count;
 
   $("cartItems").innerHTML = entries.length
@@ -477,32 +471,36 @@ function renderCart() {
             <div>
               <h3>${esc(p.name)}</h3>
               <small>
-                ${money(p.price)} × ${q} =
-                ${money(Number(p.price) * q)}
+                ${esc(t(
+                  "Price to be confirmed",
+                  "ధర నిర్ధారించాల్సి ఉంది"
+                ))}
               </small>
             </div>
 
             <div class="quantity-control">
               <button type="button"
                 data-qty="${esc(id)}"
-                data-delta="-1">−</button>
+                data-delta="-1"
+                aria-label="${esc(t("Decrease quantity", "పరిమాణం తగ్గించండి"))}">−</button>
 
               <span>${q}</span>
 
               <button type="button"
                 data-qty="${esc(id)}"
-                data-delta="1">+</button>
+                data-delta="1"
+                aria-label="${esc(t("Increase quantity", "పరిమాణం పెంచండి"))}">+</button>
             </div>
           </div>
         `;
       }).join("") +
       `<p class="product-meta">${esc(t(
-        "Delivery charges will be calculated separately.",
-        "డెలివరీ ఛార్జీలు విడిగా లెక్కించబడతాయి."
+        "The latest product price, availability and delivery charges will be confirmed by our store on WhatsApp.",
+        "తాజా ఉత్పత్తి ధర, లభ్యత మరియు డెలివరీ ఛార్జీలను మా షాప్ వాట్సాప్‌లో నిర్ధారిస్తుంది."
       ))}</p>`
     : `
       <div class="cart-empty">
-        ${esc(t("Your bag is empty.", "మీ బ్యాగ్ ఖాళీగా ఉంది."))}
+        ${esc(t("Your enquiry bag is empty.", "మీ విచారణ బ్యాగ్ ఖాళీగా ఉంది."))}
       </div>
     `;
 
@@ -543,29 +541,28 @@ function orderMessage() {
     const p = products.find(x => x.id === id);
 
     return p
-      ? `• ${p.name} × ${q} = ${money(Number(p.price) * q)}`
+      ? `• ${p.name} × ${q}
+  Product link: ${productShareUrl(p)}`
       : "";
   }).filter(Boolean);
 
-  const total = entries.reduce((s, [id, q]) => {
-    const p = products.find(x => x.id === id);
-    return s + (p ? Number(p.price) * q : 0);
-  }, 0);
+  return `Hello Raghavendra Online Store,
 
-  return `Hello Raghavendra Kirana & General Store,
+I would like to enquire about these products:
 
-I would like to place an order:
+${lines.join("\n\n")}
 
-${lines.join("\n")}
+Please confirm the following:
+1. Latest price for each product
+2. Product availability
+3. Delivery charges
+4. Estimated delivery time
+5. Final payable amount and payment details
 
-Subtotal: ${money(total)}
-Delivery charges: Extra (to be confirmed)
-Final total: To be confirmed by the shop.
+I understand that this is a price enquiry, not a confirmed order. I will proceed with payment after receiving your confirmation.
 
-Please confirm availability, delivery charges and payment details.
-
-Order preference: [Pickup / Delivery]
 Customer name: [Your name]
+Order preference: [Pickup / Delivery]
 Delivery address (if required): [Your address]
 
 Thank you.`;
@@ -610,7 +607,9 @@ function toast(message) {
   }, 2600);
 }
 
-/* CATALOGUE LOADING WITH DIAGNOSTIC ERROR REPORTING */
+/* CATALOGUE LOADING
+   IMPORTANT: Public storefront does not request the price column.
+*/
 
 async function loadCatalogue() {
   $("catalogueStatus").textContent = t(
@@ -626,7 +625,7 @@ async function loadCatalogue() {
 
       db.from("products")
         .select(
-          "id,name,description,price,stock_quantity,image_url,category_id,is_active,categories(name)"
+          "id,name,description,stock_quantity,image_url,category_id,is_active,categories(name)"
         )
         .eq("is_active", true)
         .gt("stock_quantity", 0)
@@ -698,8 +697,8 @@ $("clearCart").addEventListener("click", () => {
   renderCart();
 
   toast(t(
-    "Your bag has been cleared.",
-    "మీ బ్యాగ్ ఖాళీ చేయబడింది."
+    "Your enquiry bag has been cleared.",
+    "మీ విచారణ బ్యాగ్ ఖాళీ చేయబడింది."
   ));
 });
 
@@ -747,7 +746,7 @@ if (surrealMotionSupported) {
 function activateSurrealCards() {
   const cards = document.querySelectorAll(".product-card");
 
-  cards.forEach((card, index) => {
+  cards.forEach(card => {
     if (card.dataset.motionReady) return;
 
     card.dataset.motionReady = "true";
