@@ -1,5 +1,9 @@
 
-/* Raghavendra Online Store — Public Reviews + Product View Tracking */
+/* =====================================================
+   RAGHAVENDRA ONLINE STORE
+   Swiss Minimalism + Playful Product Motion
+   Supabase + Public Reviews + Product View Tracking
+===================================================== */
 
 const SHOP_WHATSAPP_NUMBER = "919182368811";
 const SUPABASE_URL = "https://qmpvfwdinfhfzpughsam.supabase.co";
@@ -17,6 +21,10 @@ let activeProductId = null;
 const $ = id => document.getElementById(id);
 const t = (en, te) => language === "te" ? te : en;
 
+const reducedMotion = window.matchMedia(
+  "(prefers-reduced-motion: reduce)"
+);
+
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({
     "&": "&amp;",
@@ -33,9 +41,9 @@ function categoryName(product) {
     t("Products", "ఉత్పత్తులు");
 }
 
-/* =========================================
+/* =====================================================
    LANGUAGE
-========================================= */
+===================================================== */
 
 function renderLanguage() {
   document.documentElement.lang = language === "te" ? "te" : "en";
@@ -63,9 +71,9 @@ function renderLanguage() {
   }
 }
 
-/* =========================================
+/* =====================================================
    CATEGORIES
-========================================= */
+===================================================== */
 
 function renderCategories() {
   const items = [
@@ -93,9 +101,9 @@ function renderCategories() {
     });
 }
 
-/* =========================================
+/* =====================================================
    PRODUCTS
-========================================= */
+===================================================== */
 
 function renderProducts() {
   const q = $("searchInput").value.trim().toLocaleLowerCase();
@@ -175,9 +183,84 @@ function renderProducts() {
   activateSurrealCards();
 }
 
-/* =========================================
+/* =====================================================
+   PRODUCT TAP DANCE ANIMATION
+===================================================== */
+
+async function animateProductTap(card, productId) {
+  if (!card || card.dataset.opening === "true") return;
+
+  card.dataset.opening = "true";
+  card.setAttribute("aria-busy", "true");
+
+  // Respect accessibility preferences.
+  if (reducedMotion.matches) {
+    openProduct(productId);
+    return;
+  }
+
+  const image = card.querySelector(".product-visual img");
+  const visual = card.querySelector(".product-visual");
+
+  try {
+    const cardAnimation = card.animate([
+      {
+        transform: "translateY(0) rotate(0deg) scale(1)",
+        offset: 0
+      },
+      {
+        transform: "translateY(-10px) rotate(-2deg) scale(1.025)",
+        offset: 0.25
+      },
+      {
+        transform: "translateY(2px) rotate(2deg) scale(.985)",
+        offset: 0.50
+      },
+      {
+        transform: "translateY(-5px) rotate(-1deg) scale(1.015)",
+        offset: 0.75
+      },
+      {
+        transform: "translateY(0) rotate(0deg) scale(1)",
+        offset: 1
+      }
+    ], {
+      duration: 520,
+      easing: "cubic-bezier(.22,1,.36,1)",
+      fill: "none"
+    });
+
+    let imageAnimation = null;
+
+    if (image && visual) {
+      imageAnimation = image.animate([
+        { transform: "scale(1) rotate(0deg)" },
+        { transform: "scale(1.12) rotate(-5deg)" },
+        { transform: "scale(.94) rotate(4deg)" },
+        { transform: "scale(1.07) rotate(-2deg)" },
+        { transform: "scale(1) rotate(0deg)" }
+      ], {
+        duration: 520,
+        easing: "cubic-bezier(.22,1,.36,1)",
+        fill: "none"
+      });
+    }
+
+    await Promise.all([
+      cardAnimation.finished,
+      ...(imageAnimation ? [imageAnimation.finished] : [])
+    ]);
+
+  } catch (error) {
+    // Continue navigation even if animation is interrupted.
+  }
+
+  openProduct(productId);
+}
+
+/* =====================================================
    PRODUCT SHARING
-========================================= */
+===================================================== */
 
 function productShareUrl(product) {
   const url = new URL(window.location.href);
@@ -253,9 +336,9 @@ async function copyProductLink(url) {
   ));
 }
 
-/* =========================================
+/* =====================================================
    PRODUCT VIEW COUNTER
-========================================= */
+===================================================== */
 
 function hasViewedProductThisSession(productId) {
   try {
@@ -297,7 +380,6 @@ async function trackProductView(productId) {
 
   } catch (error) {
     console.error("Product view tracking failed:", error);
-
     await loadProductViewCount(productId);
   }
 }
@@ -331,9 +413,9 @@ function formatViewCount(count) {
   );
 }
 
-/* =========================================
+/* =====================================================
    CUSTOMER REVIEWS — NO LOGIN
-========================================= */
+===================================================== */
 
 function ensureReviewSection() {
   let section = $("publicReviewSection");
@@ -342,14 +424,7 @@ function ensureReviewSection() {
 
   section = document.createElement("section");
   section.id = "publicReviewSection";
-
-  section.style.cssText = `
-    margin-top:28px;
-    padding:20px;
-    border:1px solid rgba(128,128,128,.25);
-    border-radius:12px;
-    background:transparent;
-  `;
+  section.className = "public-review-section";
 
   $("productDetails").appendChild(section);
 
@@ -360,12 +435,12 @@ function renderReviewSection() {
   const section = ensureReviewSection();
 
   section.innerHTML = `
-    <div style="margin-bottom:22px;">
-      <h2 style="margin:0 0 8px;">
+    <div class="review-heading">
+      <h2>
         ${esc(t("Customer reviews", "కస్టమర్ సమీక్షలు"))}
       </h2>
 
-      <p style="margin:0;opacity:.7;font-size:14px;">
+      <p>
         ${esc(t(
           "Share your experience. No account or login required.",
           "మీ అనుభవాన్ని పంచుకోండి. ఖాతా లేదా లాగిన్ అవసరం లేదు."
@@ -373,22 +448,18 @@ function renderReviewSection() {
       </p>
     </div>
 
-    <div id="publicReviewList">
-      <p style="opacity:.7;">
+    <div id="publicReviewList" class="public-review-list">
+      <p>
         ${esc(t("Loading reviews…", "సమీక్షలు లోడ్ అవుతున్నాయి…"))}
       </p>
     </div>
 
-    <div style="
-      margin-top:24px;
-      padding-top:20px;
-      border-top:1px solid rgba(128,128,128,.25);
-    ">
-      <h3 style="margin:0 0 16px;">
+    <div class="review-form-wrapper">
+      <h3>
         ${esc(t("Write a review", "సమీక్ష రాయండి"))}
       </h3>
 
-      <form id="publicReviewForm">
+      <form id="publicReviewForm" class="public-review-form">
         <label for="reviewCustomerName">
           ${esc(t("Your name", "మీ పేరు"))}
         </label>
@@ -400,32 +471,13 @@ function renderReviewSection() {
           minlength="2"
           required
           autocomplete="name"
-          placeholder="${esc(t("Enter your name", "మీ పేరు నమోదు చేయండి"))}"
-          style="
-            display:block;
-            box-sizing:border-box;
-            width:100%;
-            padding:12px;
-            margin:8px 0 16px;
-            border:1px solid #aaa;
-            border-radius:7px;
-          ">
+          placeholder="${esc(t("Enter your name", "మీ పేరు నమోదు చేయండి"))}">
 
         <label for="reviewRating">
           ${esc(t("Your rating", "మీ రేటింగ్"))}
         </label>
 
-        <select
-          id="reviewRating"
-          required
-          style="
-            display:block;
-            width:100%;
-            padding:12px;
-            margin:8px 0 16px;
-            border:1px solid #aaa;
-            border-radius:7px;
-          ">
+        <select id="reviewRating" required>
           <option value="5">★★★★★ — Excellent</option>
           <option value="4">★★★★☆ — Very good</option>
           <option value="3">★★★☆☆ — Good</option>
@@ -443,40 +495,20 @@ function renderReviewSection() {
           minlength="3"
           maxlength="1000"
           rows="4"
-          placeholder="${esc(t("Write about your experience…", "మీ అనుభవం గురించి రాయండి…"))}"
-          style="
-            display:block;
-            box-sizing:border-box;
-            width:100%;
-            padding:12px;
-            margin:8px 0 16px;
-            border:1px solid #aaa;
-            border-radius:7px;
-            resize:vertical;
-          "></textarea>
+          placeholder="${esc(t("Write about your experience…", "మీ అనుభవం గురించి రాయండి…"))}"></textarea>
 
-        <button
-          id="submitPublicReview"
-          type="submit"
-          style="
-            padding:13px 20px;
-            background:#171717;
-            color:white;
-            border:0;
-            border-radius:7px;
-            cursor:pointer;
-          ">
+        <button id="submitPublicReview" type="submit">
           ${esc(t("Submit review", "సమీక్ష సమర్పించండి"))}
         </button>
 
         <p
           id="reviewFormMessage"
+          class="review-form-message"
           role="status"
-          aria-live="polite"
-          style="font-size:13px;margin-top:12px;">
+          aria-live="polite">
         </p>
 
-        <p style="font-size:12px;opacity:.65;margin-top:8px;">
+        <p class="review-approval-note">
           ${esc(t(
             "Reviews are checked by the store before appearing publicly.",
             "సమీక్షలు పబ్లిక్‌గా కనిపించే ముందు షాప్ ద్వారా పరిశీలించబడతాయి."
@@ -501,9 +533,7 @@ async function loadPublicReviews(productId) {
   if (!list) return;
 
   list.innerHTML = `
-    <p style="opacity:.7;">
-      ${esc(t("Loading reviews…", "సమీక్షలు లోడ్ అవుతున్నాయి…"))}
-    </p>
+    <p>${esc(t("Loading reviews…", "సమీక్షలు లోడ్ అవుతున్నాయి…"))}</p>
   `;
 
   try {
@@ -517,13 +547,13 @@ async function loadPublicReviews(productId) {
 
     if (error) throw error;
 
-    if (activeProductId !== productId || !$("publicReviewList")) {
-      return;
-    }
+    const currentList = $("publicReviewList");
+
+    if (activeProductId !== productId || !currentList) return;
 
     if (!data || !data.length) {
-      list.innerHTML = `
-        <p style="opacity:.7;">
+      currentList.innerHTML = `
+        <p class="no-reviews-message">
           ${esc(t(
             "No approved reviews yet. Be the first to share your experience!",
             "ఇంకా సమీక్షలు లేవు. మీ అనుభవాన్ని మొదటగా పంచుకోండి!"
@@ -533,33 +563,23 @@ async function loadPublicReviews(productId) {
       return;
     }
 
-    list.innerHTML = data.map(review => {
+    currentList.innerHTML = data.map(review => {
       const date = new Date(review.created_at).toLocaleDateString(
         language === "te" ? "te-IN" : "en-IN"
       );
 
       return `
-        <article style="
-          padding:14px 0;
-          border-bottom:1px solid rgba(128,128,128,.2);
-        ">
-          <div style="
-            display:flex;
-            justify-content:space-between;
-            gap:10px;
-            flex-wrap:wrap;
-          ">
+        <article class="public-review-card">
+          <div class="public-review-top">
             <strong>${esc(review.customer_name)}</strong>
-            <span style="font-size:13px;opacity:.65;">
-              ${esc(date)}
-            </span>
+            <span>${esc(date)}</span>
           </div>
 
-          <p style="margin:7px 0;color:#d99b19;letter-spacing:2px;">
+          <p class="public-review-stars">
             ${"★".repeat(Number(review.rating))}${"☆".repeat(5 - Number(review.rating))}
           </p>
 
-          <p style="margin:0;line-height:1.6;">
+          <p class="public-review-text">
             ${esc(review.review_text)}
           </p>
         </article>
@@ -569,9 +589,11 @@ async function loadPublicReviews(productId) {
   } catch (error) {
     console.error("Review loading failed:", error);
 
-    if (activeProductId === productId && $("publicReviewList")) {
-      list.innerHTML = `
-        <p style="opacity:.7;">
+    const currentList = $("publicReviewList");
+
+    if (activeProductId === productId && currentList) {
+      currentList.innerHTML = `
+        <p>
           ${esc(t(
             "Reviews are temporarily unavailable.",
             "సమీక్షలు ప్రస్తుతం అందుబాటులో లేవు."
@@ -620,6 +642,7 @@ async function submitPublicReview(event) {
   }
 
   button.disabled = true;
+
   message.textContent = t(
     "Submitting your review…",
     "మీ సమీక్ష సమర్పించబడుతోంది…"
@@ -658,9 +681,9 @@ async function submitPublicReview(event) {
   }
 }
 
-/* =========================================
+/* =====================================================
    PRODUCT DETAILS
-========================================= */
+===================================================== */
 
 function renderDetails(p) {
   activeProductId = p.id;
@@ -718,15 +741,18 @@ function renderDetails(p) {
   if (!viewElement) {
     viewElement = document.createElement("p");
     viewElement.id = "detailViewCount";
-    viewElement.style.cssText =
-      "font-size:13px;opacity:.7;margin:12px 0;";
+    viewElement.className = "detail-view-count";
+
     $("detailSpecifications").insertAdjacentElement(
       "afterend",
       viewElement
     );
   }
 
-  viewElement.textContent = t("👁 Loading views…", "👁 వీక్షణలు లోడ్ అవుతున్నాయి…");
+  viewElement.textContent = t(
+    "👁 Loading views…",
+    "👁 వీక్షణలు లోడ్ అవుతున్నాయి…"
+  );
 
   renderReviewSection();
 }
@@ -736,18 +762,26 @@ function openProduct(id, push = true) {
   if (!p) return;
 
   closeCart();
+
   renderDetails(p);
 
   $("homePage").hidden = true;
   $("productDetails").hidden = false;
 
   if (push) {
-    history.pushState({ page: "product", id }, "", `#product-${id}`);
+    history.pushState(
+      { page: "product", id },
+      "",
+      `#product-${id}`
+    );
   }
 
   trackProductView(id);
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({
+    top: 0,
+    behavior: reducedMotion.matches ? "auto" : "smooth"
+  });
 }
 
 function backToShop(push = true) {
@@ -755,33 +789,42 @@ function backToShop(push = true) {
   $("homePage").hidden = false;
   activeProductId = null;
 
-  if (push) history.pushState({ page: "home" }, "", "#shop");
+  if (push) {
+    history.pushState({ page: "home" }, "", "#shop");
+  }
 
   requestAnimationFrame(() => {
     $("shop").scrollIntoView({
-      behavior: "smooth",
+      behavior: reducedMotion.matches ? "auto" : "smooth",
       block: "start"
     });
   });
 }
 
-/* =========================================
+/* =====================================================
    PRODUCT EVENTS
-========================================= */
+===================================================== */
 
 $("productGrid").addEventListener("click", e => {
   if (e.target.closest("[data-add]")) return;
 
   const card = e.target.closest("[data-product]");
-  if (card) openProduct(card.dataset.product);
+  if (!card) return;
+
+  animateProductTap(card, card.dataset.product);
 });
 
 $("productGrid").addEventListener("keydown", e => {
   const card = e.target.closest("[data-product]");
 
-  if (card && (e.key === "Enter" || e.key === " ")) {
+  if (
+    card &&
+    (e.key === "Enter" || e.key === " ") &&
+    !e.target.closest("button")
+  ) {
     e.preventDefault();
-    openProduct(card.dataset.product);
+
+    animateProductTap(card, card.dataset.product);
   }
 });
 
@@ -800,9 +843,9 @@ $("detailThumbnails").addEventListener("click", e => {
   b.classList.add("selected");
 });
 
-/* =========================================
+/* =====================================================
    ENQUIRY BAG
-========================================= */
+===================================================== */
 
 function addToCart(id) {
   const p = products.find(x => x.id === id);
@@ -852,7 +895,10 @@ $("detailAddToBag").addEventListener("click", () => {
   }
 });
 
-$("shareProductButton").addEventListener("click", shareActiveProduct);
+$("shareProductButton").addEventListener(
+  "click",
+  shareActiveProduct
+);
 
 function renderCart() {
   const entries = Object.entries(cart);
@@ -913,9 +959,9 @@ function closeCart() {
   document.body.classList.remove("no-scroll");
 }
 
-/* =========================================
+/* =====================================================
    WHATSAPP ENQUIRY CHECKOUT
-========================================= */
+===================================================== */
 
 function orderMessage() {
   const lines = Object.entries(cart).map(([id, q]) => {
@@ -963,9 +1009,9 @@ function checkout() {
   if (!opened) toast("Allow pop-ups to open WhatsApp.");
 }
 
-/* =========================================
+/* =====================================================
    TOAST
-========================================= */
+===================================================== */
 
 let toastTimer;
 
@@ -980,9 +1026,9 @@ function toast(message) {
   }, 2600);
 }
 
-/* =========================================
+/* =====================================================
    SUPABASE CATALOGUE
-========================================= */
+===================================================== */
 
 async function loadCatalogue() {
   $("catalogueStatus").textContent = t(
@@ -1047,9 +1093,9 @@ async function loadCatalogue() {
   }
 }
 
-/* =========================================
+/* =====================================================
    PAGE EVENTS
-========================================= */
+===================================================== */
 
 $("languageToggle").addEventListener("click", () => {
   language = language === "en" ? "te" : "en";
@@ -1083,9 +1129,9 @@ window.addEventListener("popstate", () => {
   }
 });
 
-/* =========================================
+/* =====================================================
    SURREAL INTERACTION ENGINE
-========================================= */
+===================================================== */
 
 const surrealMotionSupported = "IntersectionObserver" in window;
 let motionObserver = null;
@@ -1120,9 +1166,9 @@ function activateSurrealCards() {
   });
 }
 
-/* =========================================
+/* =====================================================
    POINTER-BASED 3D EFFECT
-========================================= */
+===================================================== */
 
 const productGrid = $("productGrid");
 
@@ -1173,9 +1219,9 @@ productGrid.addEventListener("pointerleave", () => {
   });
 });
 
-/* =========================================
+/* =====================================================
    INITIALIZATION
-========================================= */
+===================================================== */
 
 $("year").textContent = new Date().getFullYear();
 
