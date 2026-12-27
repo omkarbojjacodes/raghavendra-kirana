@@ -1,5 +1,5 @@
 
-/* Raghavendra Online Store — Supabase storefront + Customer Authentication */
+/* Raghavendra Online Store — Public Reviews + Product View Tracking */
 
 const SHOP_WHATSAPP_NUMBER = "919182368811";
 const SUPABASE_URL = "https://qmpvfwdinfhfzpughsam.supabase.co";
@@ -13,16 +13,17 @@ let language = "en";
 let activeCategory = "All";
 let cart = {};
 let activeProductId = null;
-let currentUser = null;
-let authMode = "login";
 
 const $ = id => document.getElementById(id);
 const t = (en, te) => language === "te" ? te : en;
 
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;",
-    '"': "&quot;", "'": "&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   }[c]));
 }
 
@@ -30,266 +31,6 @@ function categoryName(product) {
   return product.categories?.name ||
     categories.find(c => c.id === product.category_id)?.name ||
     t("Products", "ఉత్పత్తులు");
-}
-
-/* =========================================
-   CUSTOMER AUTHENTICATION
-========================================= */
-
-function setupCustomerAuth() {
-  const actions = document.querySelector(".header-actions");
-  if (!actions || $("customerAuthButton")) return;
-
-  const button = document.createElement("button");
-  button.id = "customerAuthButton";
-  button.className = "language-toggle";
-  button.type = "button";
-  button.textContent = "Login";
-  button.style.marginRight = "8px";
-  actions.prepend(button);
-
-  const panel = document.createElement("div");
-  panel.id = "customerAuthPanel";
-  panel.hidden = true;
-  panel.style.cssText = `
-    position:fixed;
-    inset:0;
-    z-index:10000;
-    background:rgba(0,0,0,.68);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    padding:20px;
-  `;
-
-  panel.innerHTML = `
-    <section style="
-      background:#fff;
-      color:#171717;
-      padding:24px;
-      width:100%;
-      max-width:390px;
-      border-radius:12px;
-      max-height:90vh;
-      overflow:auto;
-      box-sizing:border-box;
-    ">
-      <div style="
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        margin-bottom:20px;
-      ">
-        <h2 id="authHeading">Customer Login</h2>
-        <button id="authClose" type="button"
-          aria-label="Close">✕</button>
-      </div>
-
-      <form id="customerAuthForm">
-        <label for="authName" id="authNameLabel" hidden>
-          Full name
-        </label>
-        <input id="authName"
-          type="text"
-          placeholder="Full name"
-          autocomplete="name"
-          hidden
-          style="box-sizing:border-box;width:100%;padding:12px;margin:8px 0 16px;">
-
-        <label for="authEmail">Email address</label>
-        <input id="authEmail"
-          type="email"
-          required
-          autocomplete="email"
-          placeholder="Enter your email"
-          style="box-sizing:border-box;width:100%;padding:12px;margin:8px 0 16px;">
-
-        <label for="authPassword">Password</label>
-        <input id="authPassword"
-          type="password"
-          required
-          minlength="6"
-          autocomplete="current-password"
-          placeholder="Enter password"
-          style="box-sizing:border-box;width:100%;padding:12px;margin:8px 0 16px;">
-
-        <button id="authSubmit"
-          type="submit"
-          style="
-            width:100%;
-            padding:13px;
-            background:#171717;
-            color:white;
-            border:0;
-            border-radius:6px;
-            cursor:pointer;
-          ">
-          Login
-        </button>
-      </form>
-
-      <p id="authMessage" role="status" aria-live="polite"></p>
-
-      <button id="authSwitch"
-        type="button"
-        style="border:0;background:none;padding:8px 0;cursor:pointer;">
-        New customer? Create account
-      </button>
-
-      <button id="authLogout"
-        type="button"
-        hidden
-        style="display:block;margin-top:12px;">
-        Log out
-      </button>
-    </section>
-  `;
-
-  document.body.appendChild(panel);
-
-  function setMode(mode) {
-    authMode = mode;
-    const signup = mode === "signup";
-
-    $("authHeading").textContent =
-      signup ? "Create Customer Account" : "Customer Login";
-
-    $("authSubmit").textContent =
-      signup ? "Create Account" : "Login";
-
-    $("authSwitch").textContent =
-      signup
-        ? "Already registered? Login"
-        : "New customer? Create account";
-
-    $("authName").hidden = !signup;
-    $("authNameLabel").hidden = !signup;
-    $("authName").required = signup;
-
-    $("authPassword").autocomplete =
-      signup ? "new-password" : "current-password";
-
-    $("authMessage").textContent = "";
-  }
-
-  function openAuthPanel() {
-    panel.hidden = false;
-    $("authMessage").textContent = "";
-
-    if (currentUser) {
-      $("authHeading").textContent = "My Account";
-      $("customerAuthForm").hidden = true;
-      $("authSwitch").hidden = true;
-      $("authLogout").hidden = false;
-    } else {
-      $("customerAuthForm").hidden = false;
-      $("authSwitch").hidden = false;
-      $("authLogout").hidden = true;
-      setMode("login");
-    }
-  }
-
-  button.addEventListener("click", openAuthPanel);
-
-  $("authClose").addEventListener("click", () => {
-    panel.hidden = true;
-  });
-
-  panel.addEventListener("click", e => {
-    if (e.target === panel) panel.hidden = true;
-  });
-
-  $("authSwitch").addEventListener("click", () => {
-    setMode(authMode === "login" ? "signup" : "login");
-  });
-
-  $("customerAuthForm").addEventListener("submit", async e => {
-    e.preventDefault();
-
-    const email = $("authEmail").value.trim();
-    const password = $("authPassword").value;
-    const fullName = $("authName").value.trim();
-
-    $("authSubmit").disabled = true;
-    $("authMessage").textContent = "Please wait…";
-
-    try {
-      let result;
-
-      if (authMode === "signup") {
-        result = await db.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              full_name: fullName
-            }
-          }
-        });
-      } else {
-        result = await db.auth.signInWithPassword({
-          email,
-          password
-        });
-      }
-
-      if (result.error) throw result.error;
-
-      if (authMode === "signup" && !result.data.session) {
-        $("authMessage").textContent =
-          "Account created. Please check your email and verify your account before logging in.";
-      } else {
-        $("customerAuthForm").reset();
-        panel.hidden = true;
-
-        toast(
-          authMode === "signup"
-            ? "Account created successfully."
-            : "Welcome back!"
-        );
-      }
-
-    } catch (error) {
-      $("authMessage").textContent =
-        error.message || "Authentication failed.";
-
-    } finally {
-      $("authSubmit").disabled = false;
-    }
-  });
-
-  $("authLogout").addEventListener("click", async () => {
-    $("authLogout").disabled = true;
-
-    try {
-      const { error } = await db.auth.signOut();
-      if (error) throw error;
-
-      panel.hidden = true;
-      toast("You have logged out.");
-
-    } catch (error) {
-      $("authMessage").textContent = error.message;
-
-    } finally {
-      $("authLogout").disabled = false;
-    }
-  });
-
-  db.auth.onAuthStateChange((_event, session) => {
-    currentUser = session?.user || null;
-    button.textContent = currentUser ? "My Account" : "Login";
-  });
-
-  db.auth.getSession().then(({ data, error }) => {
-    if (error) {
-      console.error("Session check failed:", error);
-      return;
-    }
-
-    currentUser = data?.session?.user || null;
-    button.textContent = currentUser ? "My Account" : "Login";
-  });
 }
 
 /* =========================================
@@ -513,6 +254,411 @@ async function copyProductLink(url) {
 }
 
 /* =========================================
+   PRODUCT VIEW COUNTER
+========================================= */
+
+function hasViewedProductThisSession(productId) {
+  try {
+    return sessionStorage.getItem(`rk_viewed_${productId}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markProductViewedThisSession(productId) {
+  try {
+    sessionStorage.setItem(`rk_viewed_${productId}`, "1");
+  } catch (error) {
+    console.warn("Session storage unavailable:", error);
+  }
+}
+
+async function trackProductView(productId) {
+  const counter = $("detailViewCount");
+
+  if (hasViewedProductThisSession(productId)) {
+    await loadProductViewCount(productId);
+    return;
+  }
+
+  try {
+    const { data, error } = await db.rpc(
+      "increment_product_view",
+      { p_product_id: productId }
+    );
+
+    if (error) throw error;
+
+    markProductViewedThisSession(productId);
+
+    if (activeProductId === productId && counter) {
+      counter.textContent = formatViewCount(data);
+    }
+
+  } catch (error) {
+    console.error("Product view tracking failed:", error);
+
+    await loadProductViewCount(productId);
+  }
+}
+
+async function loadProductViewCount(productId) {
+  try {
+    const { data, error } = await db
+      .from("product_view_counts")
+      .select("view_count")
+      .eq("product_id", productId)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (activeProductId === productId && $("detailViewCount")) {
+      $("detailViewCount").textContent =
+        formatViewCount(data?.view_count || 0);
+    }
+
+  } catch (error) {
+    console.error("Could not load product views:", error);
+  }
+}
+
+function formatViewCount(count) {
+  const value = Number(count) || 0;
+
+  return t(
+    `👁 ${value.toLocaleString("en-IN")} views`,
+    `👁 ${value.toLocaleString("en-IN")} వీక్షణలు`
+  );
+}
+
+/* =========================================
+   CUSTOMER REVIEWS — NO LOGIN
+========================================= */
+
+function ensureReviewSection() {
+  let section = $("publicReviewSection");
+
+  if (section) return section;
+
+  section = document.createElement("section");
+  section.id = "publicReviewSection";
+
+  section.style.cssText = `
+    margin-top:28px;
+    padding:20px;
+    border:1px solid rgba(128,128,128,.25);
+    border-radius:12px;
+    background:transparent;
+  `;
+
+  $("productDetails").appendChild(section);
+
+  return section;
+}
+
+function renderReviewSection() {
+  const section = ensureReviewSection();
+
+  section.innerHTML = `
+    <div style="margin-bottom:22px;">
+      <h2 style="margin:0 0 8px;">
+        ${esc(t("Customer reviews", "కస్టమర్ సమీక్షలు"))}
+      </h2>
+
+      <p style="margin:0;opacity:.7;font-size:14px;">
+        ${esc(t(
+          "Share your experience. No account or login required.",
+          "మీ అనుభవాన్ని పంచుకోండి. ఖాతా లేదా లాగిన్ అవసరం లేదు."
+        ))}
+      </p>
+    </div>
+
+    <div id="publicReviewList">
+      <p style="opacity:.7;">
+        ${esc(t("Loading reviews…", "సమీక్షలు లోడ్ అవుతున్నాయి…"))}
+      </p>
+    </div>
+
+    <div style="
+      margin-top:24px;
+      padding-top:20px;
+      border-top:1px solid rgba(128,128,128,.25);
+    ">
+      <h3 style="margin:0 0 16px;">
+        ${esc(t("Write a review", "సమీక్ష రాయండి"))}
+      </h3>
+
+      <form id="publicReviewForm">
+        <label for="reviewCustomerName">
+          ${esc(t("Your name", "మీ పేరు"))}
+        </label>
+
+        <input
+          id="reviewCustomerName"
+          type="text"
+          maxlength="60"
+          minlength="2"
+          required
+          autocomplete="name"
+          placeholder="${esc(t("Enter your name", "మీ పేరు నమోదు చేయండి"))}"
+          style="
+            display:block;
+            box-sizing:border-box;
+            width:100%;
+            padding:12px;
+            margin:8px 0 16px;
+            border:1px solid #aaa;
+            border-radius:7px;
+          ">
+
+        <label for="reviewRating">
+          ${esc(t("Your rating", "మీ రేటింగ్"))}
+        </label>
+
+        <select
+          id="reviewRating"
+          required
+          style="
+            display:block;
+            width:100%;
+            padding:12px;
+            margin:8px 0 16px;
+            border:1px solid #aaa;
+            border-radius:7px;
+          ">
+          <option value="5">★★★★★ — Excellent</option>
+          <option value="4">★★★★☆ — Very good</option>
+          <option value="3">★★★☆☆ — Good</option>
+          <option value="2">★★☆☆☆ — Fair</option>
+          <option value="1">★☆☆☆☆ — Poor</option>
+        </select>
+
+        <label for="reviewText">
+          ${esc(t("Your review", "మీ సమీక్ష"))}
+        </label>
+
+        <textarea
+          id="reviewText"
+          required
+          minlength="3"
+          maxlength="1000"
+          rows="4"
+          placeholder="${esc(t("Write about your experience…", "మీ అనుభవం గురించి రాయండి…"))}"
+          style="
+            display:block;
+            box-sizing:border-box;
+            width:100%;
+            padding:12px;
+            margin:8px 0 16px;
+            border:1px solid #aaa;
+            border-radius:7px;
+            resize:vertical;
+          "></textarea>
+
+        <button
+          id="submitPublicReview"
+          type="submit"
+          style="
+            padding:13px 20px;
+            background:#171717;
+            color:white;
+            border:0;
+            border-radius:7px;
+            cursor:pointer;
+          ">
+          ${esc(t("Submit review", "సమీక్ష సమర్పించండి"))}
+        </button>
+
+        <p
+          id="reviewFormMessage"
+          role="status"
+          aria-live="polite"
+          style="font-size:13px;margin-top:12px;">
+        </p>
+
+        <p style="font-size:12px;opacity:.65;margin-top:8px;">
+          ${esc(t(
+            "Reviews are checked by the store before appearing publicly.",
+            "సమీక్షలు పబ్లిక్‌గా కనిపించే ముందు షాప్ ద్వారా పరిశీలించబడతాయి."
+          ))}
+        </p>
+      </form>
+    </div>
+  `;
+
+  $("publicReviewForm").addEventListener(
+    "submit",
+    submitPublicReview
+  );
+
+  loadPublicReviews(activeProductId);
+}
+
+async function loadPublicReviews(productId) {
+  if (!productId) return;
+
+  const list = $("publicReviewList");
+  if (!list) return;
+
+  list.innerHTML = `
+    <p style="opacity:.7;">
+      ${esc(t("Loading reviews…", "సమీక్షలు లోడ్ అవుతున్నాయి…"))}
+    </p>
+  `;
+
+  try {
+    const { data, error } = await db
+      .from("product_public_reviews")
+      .select("id,customer_name,rating,review_text,created_at")
+      .eq("product_id", productId)
+      .eq("status", "approved")
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (error) throw error;
+
+    if (activeProductId !== productId || !$("publicReviewList")) {
+      return;
+    }
+
+    if (!data || !data.length) {
+      list.innerHTML = `
+        <p style="opacity:.7;">
+          ${esc(t(
+            "No approved reviews yet. Be the first to share your experience!",
+            "ఇంకా సమీక్షలు లేవు. మీ అనుభవాన్ని మొదటగా పంచుకోండి!"
+          ))}
+        </p>
+      `;
+      return;
+    }
+
+    list.innerHTML = data.map(review => {
+      const date = new Date(review.created_at).toLocaleDateString(
+        language === "te" ? "te-IN" : "en-IN"
+      );
+
+      return `
+        <article style="
+          padding:14px 0;
+          border-bottom:1px solid rgba(128,128,128,.2);
+        ">
+          <div style="
+            display:flex;
+            justify-content:space-between;
+            gap:10px;
+            flex-wrap:wrap;
+          ">
+            <strong>${esc(review.customer_name)}</strong>
+            <span style="font-size:13px;opacity:.65;">
+              ${esc(date)}
+            </span>
+          </div>
+
+          <p style="margin:7px 0;color:#d99b19;letter-spacing:2px;">
+            ${"★".repeat(Number(review.rating))}${"☆".repeat(5 - Number(review.rating))}
+          </p>
+
+          <p style="margin:0;line-height:1.6;">
+            ${esc(review.review_text)}
+          </p>
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Review loading failed:", error);
+
+    if (activeProductId === productId && $("publicReviewList")) {
+      list.innerHTML = `
+        <p style="opacity:.7;">
+          ${esc(t(
+            "Reviews are temporarily unavailable.",
+            "సమీక్షలు ప్రస్తుతం అందుబాటులో లేవు."
+          ))}
+        </p>
+      `;
+    }
+  }
+}
+
+async function submitPublicReview(event) {
+  event.preventDefault();
+
+  const productId = activeProductId;
+  if (!productId) return;
+
+  const name = $("reviewCustomerName").value.trim();
+  const rating = Number($("reviewRating").value);
+  const reviewText = $("reviewText").value.trim();
+
+  const message = $("reviewFormMessage");
+  const button = $("submitPublicReview");
+
+  if (name.length < 2 || name.length > 60) {
+    message.textContent = t(
+      "Please enter a name between 2 and 60 characters.",
+      "దయచేసి 2 నుండి 60 అక్షరాల మధ్య పేరు నమోదు చేయండి."
+    );
+    return;
+  }
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    message.textContent = t(
+      "Please select a valid rating.",
+      "దయచేసి సరైన రేటింగ్ ఎంచుకోండి."
+    );
+    return;
+  }
+
+  if (reviewText.length < 3 || reviewText.length > 1000) {
+    message.textContent = t(
+      "Your review must be between 3 and 1000 characters.",
+      "మీ సమీక్ష 3 నుండి 1000 అక్షరాల మధ్య ఉండాలి."
+    );
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = t(
+    "Submitting your review…",
+    "మీ సమీక్ష సమర్పించబడుతోంది…"
+  );
+
+  try {
+    const { error } = await db
+      .from("product_public_reviews")
+      .insert({
+        product_id: productId,
+        customer_name: name,
+        rating,
+        review_text: reviewText,
+        status: "pending"
+      });
+
+    if (error) throw error;
+
+    $("publicReviewForm").reset();
+
+    message.textContent = t(
+      "Thank you! Your review was submitted and is waiting for store approval.",
+      "ధన్యవాదాలు! మీ సమీక్ష సమర్పించబడింది. షాప్ ఆమోదం కోసం వేచి ఉంది."
+    );
+
+  } catch (error) {
+    console.error("Review submission failed:", error);
+
+    message.textContent = t(
+      "Couldn't submit your review. Please try again.",
+      "మీ సమీక్ష సమర్పించలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి."
+    );
+
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/* =========================================
    PRODUCT DETAILS
 ========================================= */
 
@@ -566,6 +712,23 @@ function renderDetails(p) {
       </button>
     `
     : "";
+
+  let viewElement = $("detailViewCount");
+
+  if (!viewElement) {
+    viewElement = document.createElement("p");
+    viewElement.id = "detailViewCount";
+    viewElement.style.cssText =
+      "font-size:13px;opacity:.7;margin:12px 0;";
+    $("detailSpecifications").insertAdjacentElement(
+      "afterend",
+      viewElement
+    );
+  }
+
+  viewElement.textContent = t("👁 Loading views…", "👁 వీక్షణలు లోడ్ అవుతున్నాయి…");
+
+  renderReviewSection();
 }
 
 function openProduct(id, push = true) {
@@ -581,6 +744,8 @@ function openProduct(id, push = true) {
   if (push) {
     history.pushState({ page: "product", id }, "", `#product-${id}`);
   }
+
+  trackProductView(id);
 
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -750,7 +915,6 @@ function closeCart() {
 
 /* =========================================
    WHATSAPP ENQUIRY CHECKOUT
-   This is not a confirmed database order.
 ========================================= */
 
 function orderMessage() {
@@ -1016,7 +1180,6 @@ productGrid.addEventListener("pointerleave", () => {
 $("year").textContent = new Date().getFullYear();
 
 renderLanguage();
-setupCustomerAuth();
 loadCatalogue();
 activateSurrealCards();
 
