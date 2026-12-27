@@ -25,6 +25,10 @@ const reducedMotion = window.matchMedia(
   "(prefers-reduced-motion: reduce)"
 );
 
+/* =====================================================
+   UTILITIES
+===================================================== */
+
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({
     "&": "&amp;",
@@ -184,7 +188,7 @@ function renderProducts() {
 }
 
 /* =====================================================
-   PRODUCT TAP DANCE ANIMATION
+   PRODUCT TAP ANIMATION
 ===================================================== */
 
 async function animateProductTap(card, productId) {
@@ -193,14 +197,14 @@ async function animateProductTap(card, productId) {
   card.dataset.opening = "true";
   card.setAttribute("aria-busy", "true");
 
-  // Respect accessibility preferences.
   if (reducedMotion.matches) {
+    card.dataset.opening = "false";
+    card.removeAttribute("aria-busy");
     openProduct(productId);
     return;
   }
 
   const image = card.querySelector(".product-visual img");
-  const visual = card.querySelector(".product-visual");
 
   try {
     const cardAnimation = card.animate([
@@ -232,7 +236,7 @@ async function animateProductTap(card, productId) {
 
     let imageAnimation = null;
 
-    if (image && visual) {
+    if (image) {
       imageAnimation = image.animate([
         { transform: "scale(1) rotate(0deg)" },
         { transform: "scale(1.12) rotate(-5deg)" },
@@ -252,8 +256,12 @@ async function animateProductTap(card, productId) {
     ]);
 
   } catch (error) {
-    // Continue navigation even if animation is interrupted.
+    // Continue navigation if animation is interrupted.
   }
+
+  // Reset so the card can be opened again after returning.
+  card.dataset.opening = "false";
+  card.removeAttribute("aria-busy");
 
   openProduct(productId);
 }
@@ -357,8 +365,6 @@ function markProductViewedThisSession(productId) {
 }
 
 async function trackProductView(productId) {
-  const counter = $("detailViewCount");
-
   if (hasViewedProductThisSession(productId)) {
     await loadProductViewCount(productId);
     return;
@@ -374,8 +380,9 @@ async function trackProductView(productId) {
 
     markProductViewedThisSession(productId);
 
-    if (activeProductId === productId && counter) {
-      counter.textContent = formatViewCount(data);
+    // Find the current element after the async request.
+    if (activeProductId === productId && $("detailViewCount")) {
+      $("detailViewCount").textContent = formatViewCount(data);
     }
 
   } catch (error) {
@@ -433,6 +440,26 @@ function ensureReviewSection() {
 
 function renderReviewSection() {
   const section = ensureReviewSection();
+  const sameProduct = section.dataset.productId === activeProductId;
+
+  // Preserve unfinished form values when changing language.
+  const savedName = sameProduct
+    ? $("reviewCustomerName")?.value || ""
+    : "";
+
+  const savedRating = sameProduct
+    ? $("reviewRating")?.value || "5"
+    : "5";
+
+  const savedText = sameProduct
+    ? $("reviewText")?.value || ""
+    : "";
+
+  const wasSubmitting = sameProduct
+    ? $("submitPublicReview")?.disabled || false
+    : false;
+
+  section.dataset.productId = activeProductId || "";
 
   section.innerHTML = `
     <div class="review-heading">
@@ -518,6 +545,12 @@ function renderReviewSection() {
     </div>
   `;
 
+  $("reviewCustomerName").value = savedName;
+  $("reviewRating").value = savedRating;
+  $("reviewText").value = savedText;
+
+  $("submitPublicReview").disabled = wasSubmitting;
+
   $("publicReviewForm").addEventListener(
     "submit",
     submitPublicReview
@@ -568,6 +601,11 @@ async function loadPublicReviews(productId) {
         language === "te" ? "te-IN" : "en-IN"
       );
 
+      const rating = Math.max(
+        1,
+        Math.min(5, Number(review.rating) || 1)
+      );
+
       return `
         <article class="public-review-card">
           <div class="public-review-top">
@@ -576,7 +614,7 @@ async function loadPublicReviews(productId) {
           </div>
 
           <p class="public-review-stars">
-            ${"★".repeat(Number(review.rating))}${"☆".repeat(5 - Number(review.rating))}
+            ${"★".repeat(rating)}${"☆".repeat(5 - rating)}
           </p>
 
           <p class="public-review-text">
@@ -661,23 +699,34 @@ async function submitPublicReview(event) {
 
     if (error) throw error;
 
-    $("publicReviewForm").reset();
+    // Do not reset a different product's form if navigation occurred.
+    if (activeProductId === productId) {
+      const form = $("publicReviewForm");
 
-    message.textContent = t(
-      "Thank you! Your review was submitted and is waiting for store approval.",
-      "ధన్యవాదాలు! మీ సమీక్ష సమర్పించబడింది. షాప్ ఆమోదం కోసం వేచి ఉంది."
-    );
+      if (form) form.reset();
+
+      if ($("reviewFormMessage")) {
+        $("reviewFormMessage").textContent = t(
+          "Thank you! Your review was submitted and is waiting for store approval.",
+          "ధన్యవాదాలు! మీ సమీక్ష సమర్పించబడింది. షాప్ ఆమోదం కోసం వేచి ఉంది."
+        );
+      }
+    }
 
   } catch (error) {
     console.error("Review submission failed:", error);
 
-    message.textContent = t(
-      "Couldn't submit your review. Please try again.",
-      "మీ సమీక్ష సమర్పించలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి."
-    );
+    if (activeProductId === productId && $("reviewFormMessage")) {
+      $("reviewFormMessage").textContent = t(
+        "Couldn't submit your review. Please try again.",
+        "మీ సమీక్ష సమర్పించలేకపోయాము. దయచేసి మళ్లీ ప్రయత్నించండి."
+      );
+    }
 
   } finally {
-    button.disabled = false;
+    if (activeProductId === productId && $("submitPublicReview")) {
+      $("submitPublicReview").disabled = false;
+    }
   }
 }
 
@@ -823,7 +872,6 @@ $("productGrid").addEventListener("keydown", e => {
     !e.target.closest("button")
   ) {
     e.preventDefault();
-
     animateProductTap(card, card.dataset.product);
   }
 });
